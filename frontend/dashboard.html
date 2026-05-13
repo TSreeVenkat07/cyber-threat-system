@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission-Aware Cyber Threat Dashboard</title>
+    <!-- Secure Authentication Gate -->
+    <script>
+        if (sessionStorage.getItem('authenticated') !== 'true' || !sessionStorage.getItem('authToken')) {
+            alert("Unauthorized session detected. Redirecting to Secure Sign-In...");
+            window.location.href = '/login.html';
+        }
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            padding: 30px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .status-card {
+            flex: 1;
+            min-width: 200px;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .status-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .status-card h3 {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-card .value {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .threat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .threat-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: slideIn 0.5s ease;
+            position: relative;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .threat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .threat-level {
+            padding: 8px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 0.9em;
+            text-transform: uppercase;
+        }
+
+        .level-critical {
+            background: linear-gradient(135deg, #ff416c, #ff4b2b);
+            box-shadow: 0 5px 15px rgba(255, 65, 108, 0.4);
+        }
+
+        .level-high {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .level-medium {
+            background: linear-gradient(135deg, #ffd89b, #19547b);
+            box-shadow: 0 5px 15px rgba(255, 216, 155, 0.4);
+        }
+
+        .level-low {
+            background: linear-gradient(135deg, #a8edea, #fed6e3);
+            color: #333;
+            box-shadow: 0 5px 15px rgba(168, 237, 234, 0.4);
+        }
+
+        .section-title {
+            color: #4ecdc4;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 20px 0 10px 0;
+            padding-bottom: 5px;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.2);
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .info-label {
+            color: #aaa;
+            font-size: 0.9em;
+        }
+
+        .info-value {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ecdc4, #44a08d);
+            border-radius: 10px;
+        }
+
+        .actions {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+
+        .action-item {
+            padding: 5px 0;
+            font-size: 0.9em;
+            color: #ddd;
+        }
+
+        .action-item::before {
+            content: "✔ ";
+            color: #4ecdc4;
+            margin-right: 8px;
+        }
+
+        .refresh-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 1em;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.6);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #aaa;
+        }
+
+        .timestamp {
+            text-align: center;
+            color: #888;
+            font-size: 0.9em;
+            margin-top: 20px;
+        }
+
+        .threat-id-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            color: #aaa;
+        }
+
+        .live-badge {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ff4757;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.8em;
+            box-shadow: 0 0 15px rgba(255, 71, 87, 0.6);
+            /* animation removed as requested */
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>🛡️ Mission-Aware Cyber Threat Dashboard</h1>
+        <p>Real-Time Network Security Monitoring • Operational View</p>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-card">
+            <h3>Total Threats</h3>
+            <div class="value" id="totalThreats" style="color: #ff6b6b;">0</div>
+        </div>
+        <div class="status-card">
+            <h3>Critical Alerts</h3>
+            <div class="value" id="criticalCount" style="color: #ff4757;">0</div>
+        </div>
+        <div class="status-card">
+            <h3>Avg Confidence</h3>
+            <div class="value" id="avgConfidence" style="color: #4ecdc4;">0%</div>
+        </div>
+        <div class="status-card">
+            <h3>Mission Status</h3>
+            <div class="value" id="missionStatus" style="color: #ffd89b; font-size: 1.2em;">MONITORING</div>
+        </div>
+    </div>
+
+    <div id="threatContainer" class="threat-grid">
+        <div class="loading">Loading threat data...</div>
+    </div>
+
+    <div class="timestamp" id="lastUpdate"></div>
+
+    <button class="refresh-btn" onclick="location.reload()">🔄 Refresh Data</button>
+
+    <script>
+        const threatIcons = {
+            'DDoS Attack': '🌊',
+            'Brute Force Attack': '🔨',
+            'Malware Infection': '🦠',
+            'SQL Injection': '💉',
+            'Zero-Day Exploit': '⚡',
+            'Phishing Attempt': '🎣'
+        };
+
+        // XSS Protection Utility - Strict HTML escaping
+        function escapeHtml(unsafe) {
+            if (unsafe === undefined || unsafe === null) return '';
+            return String(unsafe)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function getSeverityLabel(score) {
+            if (score >= 5) return 'VERY HIGH';
+            if (score >= 4) return 'HIGH';
+            if (score >= 3) return 'MEDIUM';
+            return 'LOW';
+        }
+
+        function getUrgencyLabel(score) {
+            if (score >= 3) return 'MAXIMUM';
+            if (score >= 2) return 'HIGH';
+            return 'STANDARD';
+        }
+
+        // Operational State
+        let sessionThreats = [];
+
+        function updateStats(threats) {
+            document.getElementById('totalThreats').textContent = threats.length;
+            document.getElementById('criticalCount').textContent =
+                threats.filter(t => t.threat_level === 'CRITICAL').length;
+
+            const avg = threats.length > 0 
+                ? threats.reduce((acc, t) => acc + t.confidence, 0) / threats.length 
+                : 0;
+            document.getElementById('avgConfidence').textContent = Math.round(avg) + '%';
+
+            if (threats.length > 0) {
+                document.getElementById('missionStatus').textContent =
+                    escapeHtml(threats[threats.length - 1].mission_phase.replace('_', ' '));
+            }
+        }
+
+        // Initialize Real-Time Push Connection via SSE
+        function initializeEventStream() {
+            const token = sessionStorage.getItem('authToken');
+            
+            // Establish HTTP stream to Backend API
+            const eventSource = new EventSource(`/api/stream?token=${encodeURIComponent(token)}`);
+            
+            eventSource.onopen = function() {
+                console.log("🔒 Stream connection established securely.");
+                document.getElementById('missionStatus').textContent = 'STREAM ACTIVE';
+            };
+            
+            eventSource.onmessage = function(event) {
+                try {
+                    const payload = JSON.parse(event.data);
+                    
+                    if (payload.type === 'connected') {
+                        // Feed in existing threat backlog from server memory
+                        sessionThreats = payload.history || [];
+                        renderAllThreats();
+                    } else if (payload.type === 'threat') {
+                        // Instantly push incoming threat to UI state
+                        sessionThreats.push(payload.data);
+                        renderAllThreats();
+                    }
+                    
+                    document.getElementById('lastUpdate').textContent =
+                        `Last Stream Sync: ${new Date().toLocaleTimeString()}`;
+                        
+                } catch (err) {
+                    console.error("Event parse failure: ", err);
+                }
+            };
+            
+            eventSource.onerror = function(err) {
+                console.warn("Push connection interrupted. Reconnecting...");
+                document.getElementById('missionStatus').textContent = 'RECONNECTING...';
+            };
+        }
+
+        function renderAllThreats() {
+            const container = document.getElementById('threatContainer');
+
+            if (!sessionThreats || sessionThreats.length === 0) {
+                container.innerHTML = '<div class="loading">Waiting for live threat signals...</div>';
+                updateStats([]);
+                return;
+            }
+
+            // Prioritize latest events at the top
+            const reversedThreats = [...sessionThreats].reverse();
+            
+            updateStats(sessionThreats);
+
+            container.innerHTML = reversedThreats.map((threat, index) => {
+                const isLive = index === 0;
+                const sessionID = reversedThreats.length - index;
+
+                // Force escapeHtml wrapping for all user/system generated content strings (XSS remediation)
+                const safeAttackType = escapeHtml(threat.attack_type);
+                const safeIcon = threatIcons[threat.attack_type] || '🚨';
+                const safeThreatLevel = escapeHtml(threat.threat_level);
+                const safeTimestamp = escapeHtml(threat.timestamp);
+                const safeSourceIp = escapeHtml(threat.source_ip);
+                const safeTargetAsset = escapeHtml(threat.target_asset);
+                const safeMissionPhase = escapeHtml(threat.mission_phase);
+                const safeAutomationLevel = escapeHtml(threat.automation_level);
+
+                return `
+                <div class="threat-card" style="${isLive ? 'border: 2px solid #ff4757; transform: scale(1.01); transition: transform 0.4s ease;' : ''}">
+                    ${isLive ? '<div class="live-badge">🔴 LIVE ATTACK</div>' : ''}
+                    <div class="threat-id-badge">ID: ${sessionID}</div>
+                    
+                    <div class="threat-header">
+                        <h2>${safeIcon} ${safeAttackType}</h2>
+                        <span class="threat-level level-${safeThreatLevel.toLowerCase()}">
+                            ${safeThreatLevel}
+                        </span>
+                    </div>
+                    <div class="info-grid">
+                        <!-- Column 1: Detection Info -->
+                        <div>
+                            <div class="section-title">Detection Details</div>
+                            <div class="info-row">
+                                <span class="info-label">Time Detected</span>
+                                <span class="info-value">${safeTimestamp}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Source IP</span>
+                                <span class="info-value">${safeSourceIp}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Target Asset</span>
+                                <span class="info-value">${safeTargetAsset}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Mission Phase</span>
+                                <span class="info-value">${safeMissionPhase}</span>
+                            </div>
+                        </div>
+
+                        <!-- Column 2: Assessment -->
+                        <div>
+                            <div class="section-title">Risk Assessment</div>
+                            <div class="info-row">
+                                <span class="info-label">Risk Score</span>
+                                <span class="info-value">${Number(threat.risk_score).toFixed(1)}/100</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">AI Confidence</span>
+                                <span class="info-value">${Math.round(threat.confidence)}%</span>
+                            </div>
+                            <div class="confidence-bar">
+                                <div class="confidence-fill" style="width: ${threat.confidence}%"></div>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Asset Criticality</span>
+                                <span class="info-value">${escapeHtml(getSeverityLabel(threat.asset_criticality))} (${threat.asset_criticality}/5)</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Attack Severity</span>
+                                <span class="info-value">${escapeHtml(getSeverityLabel(threat.attack_severity || 3))} (${threat.attack_severity || 3}/5)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-title">System Status</div>
+                    <div class="info-row">
+                        <span class="info-label">Mission Urgency</span>
+                        <span class="info-value">${escapeHtml(getUrgencyLabel(threat.mission_urgency || 1))}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Automation Level</span>
+                        <span class="info-value">${safeAutomationLevel || 'UNKNOWN'}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Decision Safety</span>
+                        <span class="info-value" style="color: ${threat.human_approval_required ? '#ffd89b' : '#4ecdc4'}">
+                            ${threat.human_approval_required ? 'HUMAN APPROVAL REQ' : 'AUTOMATED'}
+                        </span>
+                    </div>
+
+                    <div class="actions">
+                        <div class="section-title" style="margin-top:0; color:#4ecdc4;">Recommended Actions</div>
+                        ${threat.actions.map(action => `
+                            <div class="action-item">${escapeHtml(action)}</div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        // Bootstrap Event Stream listener
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeEventStream();
+        });
+    </script>
+</body>
+
+</html>
